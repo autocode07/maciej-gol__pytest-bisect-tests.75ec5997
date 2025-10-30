@@ -44,51 +44,29 @@ def pytest_cmdline_main(
     if config.option.bisect_first_failure:
         from _pytest.main import wrap_session
 
-        def doit(
-            config: pytest.Config, session: pytest.Session
-        ) -> Union[pytest.ExitCode, int]:
-            pytest_args = sys.argv[:]
-            pytest_args.remove("--bisect-first-failure")
-
-            print("Running all tests until first failure...")
+        def doit(config: pytest.Config, session: pytest.Session) -> Union[pytest.ExitCode, int]:
+            """TODO: Implement this function"""
+            # Perform test collection
+            session.perform_collect()
+    
+            # Get all test node IDs
+            test_ids = [item.nodeid for item in session.items]
+    
+            if not test_ids:
+                return pytest.ExitCode.NO_TESTS_RAN
+    
+            # Create a test runner function that runs pytest with specific test names
+            def test_runner(tests):
+                return run_pytest_with_test_names(tests)
+    
             try:
-                subprocess.check_call(
-                    [*pytest_args, "--cache-clear", "-x"],
-                    stderr=subprocess.DEVNULL,
-                    stdout=subprocess.DEVNULL,
-                )
-            except subprocess.CalledProcessError:
-                pass
-
-            failed_tests = list(config.cache.get("cache/lastfailed", default={}))
-            if not failed_tests:
-                print("Error: No test failed.")
-                return 1
-
-            if len(failed_tests) > 1:
-                print("Error: Multiple tests failed:")
-                for test in failed_tests:
-                    print("-", test)
-                return 1
-
-            all_tests = list(config.cache.get("cache/nodeids", default=[]))
-            print("Collected", len(all_tests), "tests.")
-            print(f"Failing test: {failed_tests[0]!r}.")
-            try:
-                faulty_test = run_bisect(
-                    test_names=all_tests,
-                    failing_test=failed_tests[0],
-                    test_runner=lambda names: run_pytest_with_test_names(
-                        names,
-                        args=pytest_args,
-                        stdout=subprocess.DEVNULL,
-                    ),
-                )
-                print("Faulty test:", faulty_test)
-                return 0
+                # Run bisection to find the first failure
+                result = run_bisect(test_ids, test_runner)
+                print(f"First failing test: {result}")
+                return pytest.ExitCode.OK
             except NoResultFound:
-                print("Error: No faulty test found.")
-                return 1
+                print("No failing test found during bisection")
+                return pytest.ExitCode.NO_TESTS_RAN
 
         return wrap_session(config, doit)
 
