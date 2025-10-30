@@ -70,8 +70,6 @@ def pytest_cmdline_main(
                 for test in failed_tests:
                     print("-", test)
                 return 1
-
-            all_tests = list(config.cache.get("cache/nodeids", default=[]))
             print("Collected", len(all_tests), "tests.")
             print(f"Failing test: {failed_tests[0]!r}.")
             try:
