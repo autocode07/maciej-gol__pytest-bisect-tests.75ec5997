@@ -47,10 +47,16 @@ def pytest_cmdline_main(
         def doit(
             config: pytest.Config, session: pytest.Session
         ) -> Union[pytest.ExitCode, int]:
-            pytest_args = sys.argv[:]
+
+            failed_tests = list(config.cache.get("cache/lastfailed", default={}))
             pytest_args.remove("--bisect-first-failure")
 
-            print("Running all tests until first failure...")
+            if len(failed_tests) > 1:
+                print("Error: Multiple tests failed:")
+                for test in failed_tests:
+                    print("-", test)
+                return 1
+            pytest_args = sys.argv[:]
             try:
                 subprocess.check_call(
                     [*pytest_args, "--cache-clear", "-x"],
@@ -59,21 +65,10 @@ def pytest_cmdline_main(
                 )
             except subprocess.CalledProcessError:
                 pass
-
-            failed_tests = list(config.cache.get("cache/lastfailed", default={}))
+            print(f"Failing test: {failed_tests[0]!r}.")
             if not failed_tests:
                 print("Error: No test failed.")
                 return 1
-
-            if len(failed_tests) > 1:
-                print("Error: Multiple tests failed:")
-                for test in failed_tests:
-                    print("-", test)
-                return 1
-
-            all_tests = list(config.cache.get("cache/nodeids", default=[]))
-            print("Collected", len(all_tests), "tests.")
-            print(f"Failing test: {failed_tests[0]!r}.")
             try:
                 faulty_test = run_bisect(
                     test_names=all_tests,
@@ -89,6 +84,11 @@ def pytest_cmdline_main(
             except NoResultFound:
                 print("Error: No faulty test found.")
                 return 1
+
+            all_tests = list(config.cache.get("cache/nodeids", default=[]))
+
+            print("Running all tests until first failure...")
+            print("Collected", len(all_tests), "tests.")
 
         return wrap_session(config, doit)
 
