@@ -26,6 +26,7 @@ idna==3.6
     # via requests
 importlib-metadata==7.0.1
     # via
+    #   build
     #   keyring
     #   twine
 iniconfig==2.0.0
@@ -50,7 +51,7 @@ packaging==23.2
     # via
     #   build
     #   pytest
-pip-tools==7.4.1
+pip-tools==7.5.1
     # via -r requirements.in
 pkginfo==1.9.6
     # via twine
